@@ -100,7 +100,7 @@ A panel draws into its surface: pixels that OpenECS shows. Sizes in plugins are 
 
 - `ecs.service.register({ remove = { sig = "void(handle<ecs.panel> panel)", doc = "...", fn = fn } })` registers `notes.remove` in this template. The signature tells how values pass between Lua and C, so plugins in either language call it.
 - `ecs.key.bind("notes.board", "Delete", "notes.remove")` binds a key while a board has the focus. A function that takes a panel gets the focused one.
-- `ecs.panel.addMenuEntry("notes.board", "notes.remove")` adds it to the board's right-click menu. A menu entry's function takes the panel, `void(handle<ecs.panel> panel)`, or nothing, `void()`. The entry shows the function's description, and the key the plugin bound to it for the board, such as Delete.
+- `ecs.menu.add("notes.board", { "notes.remove" })` adds it to the board's right-click menu; `group` and `order` place it among other entries, and the same call with a menu's name, such as `"Edit"`, adds an entry to the title bar. A menu entry's function takes the panel, `void(handle<ecs.panel> panel)`, or nothing, `void()`. The entry shows the function's description, and the key the plugin bound to it for the board, such as Delete.
 - The preset's `keys` and the user's settings file add keys and change them: `keys = { ["notes.board"] = { ["Ctrl+D"] = "notes.remove" } }`. A key under `prefix` runs after Alt+W.
 - Another Lua plugin calls it with `require("notes").remove(panel)`, once its manifest depends on `notes`. A C plugin calls it through `notes.h`, the header `--definitions` writes for notes: `NotesFunctions_Get(plugin, &notes)` looks up every function of notes, then `notes.remove(panel)` calls one.
 
