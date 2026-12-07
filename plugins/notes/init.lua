@@ -149,4 +149,4 @@ ecs.service.register({
 
 -- Delete runs it while a board has the focus; presets and the user's settings can change the key
 ecs.key.bind("notes.board", "Delete", "notes.remove")
-ecs.panel.addMenuEntry("notes.board", "notes.remove")
+ecs.menu.add("notes.board", { "notes.remove" })
