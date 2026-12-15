@@ -1,6 +1,6 @@
 # Notes
 
-Notes for agents and the owner that belong in no other document: why the tools are set up as they are. A tool made from the template may keep, change or remove this file.
+Notes for agents and the owner that belong in no other document: why the tools are set up as they are. A tool made from the template may keep, change or remove this file. OpenECS's `.agents/notes.md`, section Agents, says how the files are laid out for Claude Code and Antigravity alike.
 
 ## Tools
 
