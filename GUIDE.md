@@ -72,6 +72,7 @@ A panel type is a table of functions that OpenECS calls; each panel of the type 
 | `draw(state, surface, seconds)` | When the panel is shown, resized, or asked with `panel:redraw()`.                  |
 | `event(state, event)`           | For each pointer, key, text, focus or drop event of the panel.                     |
 | `saveState(state)`              | When the session is saved.                                                         |
+| `testState(state)`              | When a test reads the panel with `test.panel(id).test`. Optional.                  |
 | `destroy(state)`                | When the panel closes.                                                             |
 
 The board is an object of a class, `Board`: a table whose functions are methods, with `Board.__index = Board`. `create` gives `setmetatable({ panel = panel, ... }, Board)`, the type names the methods, `saveState = Board.saveState`, and OpenECS's call `saveState(board)` is `board:saveState()`. The board's own functions are methods too: `self:add(text)`.
@@ -107,6 +108,7 @@ A panel draws into its surface: pixels that OpenECS shows. Sizes in plugins are 
 ## 10. Saved state
 
 - A panel's `saveState` gives a Lua value of plain data, which the session keeps; `create` gets it back with the `stateVersion` it was saved with, so a newer plugin can read an older state or leave it.
+- Save only what `create` reads back. What only a test reads, such as a button's position, goes in `testState`, which the session never keeps.
 - A plugin's own state, apart from its panels, is `ecs.plugin.register({ stateVersion = 1, saveState = fn, restoreState = fn, destroy = fn })`. `destroy` runs before the program exits.
 - The user can disable and enable plugins while the tool runs, in the plugin list (Alt+W, then ;). A disabled plugin's `destroy` runs, its panels wait as placeholders, and when it is enabled again it runs from the start and gets back its state.
 - Alt+W, then S saves the session to a file you choose. The dialog starts in the user's folder of saved sessions, `~/.local/share/OpenECS/sessions/` (`%APPDATA%\OpenECS\sessions\` on Windows), which the launcher lists, for every tool.
@@ -135,7 +137,7 @@ A panel draws into its surface: pixels that OpenECS shows. Sizes in plugins are 
 ## 14. Tests
 
 - `test.lua` runs the tool, sends input as a user would, and checks the session: `OpenECS --test test.lua`. Release builds of OpenECS do not run tests; a Debug build does, which you build from [OpenECS's source](https://github.com/omerfuyar/OpenECS#building).
-- A test returns `preset` and `run(test)`. `test.click`, `test.key` and `test.text` send input; `test.session()` gives the session as a table, and `test.match(actual, expected)` compares the fields it names. [OpenECS's design, section 17.5](https://github.com/omerfuyar/OpenECS/blob/dev/DESIGN.md), lists every function.
+- A test returns `preset` and `run(test)`. `test.click`, `test.key` and `test.text` send input; `test.session()` gives the session as a table, `test.panel(id).test` what the panel's `testState` gives, and `test.match(actual, expected)` compares the fields it names. [OpenECS's design, section 17.5](https://github.com/omerfuyar/OpenECS/blob/dev/DESIGN.md), lists every function.
 - This repository's checks build OpenECS's Debug build and run the test on each pull request.
 
 ## 15. Shipping your tool
