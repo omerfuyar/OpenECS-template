@@ -2,6 +2,7 @@
 # Formats the tool's C files with clang-format and checks them with clang-tidy (.clang-format, .clang-tidy), and checks the Lua files with
 # the Lua language server when it is installed, for agents before they commit.
 # With no files named, it takes the C files of plugins/ and the Lua files that differ from dev, committed or not.
+# Of the files named, it takes only C files and Lua files, so a document named with them is left as it is.
 # CLANG_FORMAT names clang-format, as format.sh's does, clang-format if it is not set.
 # It prints only the problems, and fails when clang-tidy or the Lua language server finds one.
 # OPENECS names the folder of OpenECS's release, whose include/ holds the plugin interface, as shuild.c's -o does; OpenECS/ if it is not set.
@@ -22,7 +23,7 @@ lua=
 for file in "$@"; do
     case "$file" in
     *.lua) [ -f "$file" ] && lua="$lua $file" ;;
-    *) [ -f "$file" ] && files="$files $file" ;;
+    *.c | *.h) [ -f "$file" ] && files="$files $file" ;;
     esac
 done
 
