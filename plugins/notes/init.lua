@@ -84,23 +84,25 @@ function Board:view()
   local items = {}
 
   for _, note in ipairs(self:shown()) do
-    items[#items + 1] = ui.row({ padding = 4 }, { ui.text(note.text) })
+    items[#items + 1] = ui.row({ style = STYLES.item }, { ui.text(note.text) })
   end
 
   if #items == 0 then
     items[1] = ui.text("No notes yet.", { style = STYLES.note, selectable = false })
   end
 
-  return ui.column({ padding = 16, gap = 8 }, {
+  return ui.column({ style = STYLES.view }, {
     ui.row({ gap = 8 }, {
       ui.field(self.draft, {
         id = "draft",
         grow = 1,
+        placeholder = "A new note",
         onChange = function(text) self.draft = text end,
         onSubmit = function(text) self:add(text) end,
       }),
-      ui.button("Add", { onClick = function() self:add(self.draft) end }),
-      ui.button("Remove", { onClick = function() self:remove() end }),
+      -- the pointer that rests on a button shows its tooltip, with the key that does the same
+      ui.button("Add", { tooltip = "Add the text as a note", keys = "Return", onClick = function() self:add(self.draft) end }),
+      ui.button("Remove", { tooltip = "Remove the chosen note", keys = "Delete", onClick = function() self:remove() end }),
     }),
     ui.list({
       id = "notes",
@@ -124,6 +126,7 @@ end
 ecs.panel.registerType(ui.panelType({
   name = "board", -- the local name; presets name the type "notes.board"
   title = "Notes",
+  category = "Writing", -- the submenu of the menu Panel that lists the type, among the tool's own
   stateVersion = STATE_VERSION,
   create = Board.create,
   view = Board.view,
@@ -131,8 +134,9 @@ ecs.panel.registerType(ui.panelType({
   destroy = Board.destroy,
 }))
 
--- a function that keys and other plugins can run; its full name is "notes.remove"
+-- functions that keys, menus and other plugins can run; their full names are "notes.remove", "notes.write" and "notes.add"
 ecs.service.register({
+  -- a key gives a function the focused panel, which is no board when the user binds the key for the whole tool
   remove = {
     sig = "void(handle<ecs.panel> panel)",
     doc = "Remove the chosen note",
@@ -145,8 +149,47 @@ ecs.service.register({
       end
     end,
   },
+  -- a function without a panel runs from anywhere in the tool, so it finds the board itself: an open one, or a new one
+  write = {
+    sig = "void()",
+    doc = "Write a note",
+    fn = function()
+      local panel, reason = ecs.layout.openOrFocus("notes.board")
+
+      if panel then
+        ui.edit(panel, "draft") -- the board's field takes the keys
+      else
+        ecs.log.warn(("The board does not open: %s"):format(reason))
+      end
+    end,
+  },
+  -- a function for other plugins, which get it with require("notes"); it can go wrong in two ways
+  add = {
+    sig = "bool(string text, out string error)",
+    doc = "Add a note to the open board\n@param text What the note says\n@return Whether it was added",
+    fn = function(text)
+      -- a misuse is a bug of the code that calls: ecs.check stops that code at its line, and says what is wrong
+      ecs.check(text ~= "", "notes.add takes a text.")
+
+      local board = boards[ecs.layout.findByType("notes.board")]
+
+      -- a failure is nobody's bug: the function gives nothing, and why, as its last result
+      if not board then
+        return nil, ecs.fail("No board is open.")
+      end
+
+      board:add(text)
+      board.panel:redraw()
+      return true
+    end,
+  },
 })
 
 -- Delete runs it while a board has the focus; presets and the user's settings can change the key
 ecs.key.bind("notes.board", "Delete", "notes.remove")
+-- and N after the prefix, Alt+W, runs this one, whatever has the focus
+ecs.key.bind("prefix", "N", "notes.write")
+
+-- the menu of a board, which its right click opens, and the menu Notes of the title bar, which preset.lua names
 ecs.menu.add("notes.board", { "notes.remove" })
+ecs.menu.add("Notes", { "notes.write" })

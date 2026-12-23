@@ -50,23 +50,23 @@ static SHUResult PulseCreate(ECSPanel panel, const ECSValue *savedState, u32 ver
     return SHUResult_Ok;
 }
 
-static void PulseDestroy(void *state)
+static void PulseDestroy(void *data)
 {
-    PulsePanel *pulse = state;
+    PulsePanel *pulse = data;
     ECSTimer_Stop(&pulse->timer);
     free(pulse);
 }
 
 // positions and sizes are in layout units, which draw turns into the surface's pixels
-static void PulseDraw(void *state, ECSSurface *surface, f64 seconds)
+static void PulseDraw(void *data, ECSSurface *surface, f64 seconds)
 {
     (void)seconds;
-    PulsePanel *pulse = state;
+    PulsePanel *pulse = data;
     ECSColor background = 0;
     ECSColor accent = 0;
 
-    // colours of the theme, so the panel follows dark and light
-    (void)ECSColor_Parse("background", &background);
+    // colours of the theme, so the panel follows dark and light; every panel's view is on the colour panel
+    (void)ECSColor_Parse("panel", &background);
     (void)ECSColor_Parse("accent", &accent);
 
     char text[64];
@@ -99,6 +99,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     const ECSPanelTypeDesc pulse = {
         .name = "panel", // the local name; presets name it "pulse_c.panel"
         .title = "Pulse",
+        .category = "Time", // the submenu of the menu Panel that lists the type, among the tool's own
         .Create = PulseCreate,
         .Destroy = PulseDestroy,
         .Draw = PulseDraw,

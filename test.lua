@@ -1,4 +1,5 @@
--- A test drives the tool as a user would, and checks the session. Debug builds of OpenECS run it: OpenECS --test test.lua
+-- A test drives the tool as a user would, and checks the session. Run it with: OpenECS/OpenECS --test test.lua
+-- Every build of OpenECS runs tests; a Debug build also finds mistakes in the memory of plugins in C.
 
 -- the board's saved state, in the session that quitting would save now
 local function board(test)
@@ -22,6 +23,22 @@ return {
     -- no field has the keys, so Delete reaches the board's binding, which removes the chosen note, the first
     test.key("Delete")
     test.match(board(test), { notes = { "Call home" } }, "after Delete")
+
+    -- N after the prefix gives the board's field the keys, from any panel, and so does the menu Notes
+    local pulse = test.rect(2)
+    test.click(pulse.x + 20, pulse.y + 20)
+    test.key("Alt+W")
+    test.key("N")
+    test.text("Water the plants")
+    test.key("Return")
+    test.match(board(test), { notes = { "Call home", "Water the plants" } }, "after a note written with N")
+
+    -- what other plugins call: a note that is added, and a text that is none, which is a misuse
+    test.match(test.call("notes.add", "Read a book"), true, "notes.add")
+    test.match(#board(test).notes, 3, "the note that a plugin added")
+    local called, reason = pcall(test.call, "notes.add", "")
+    test.match({ called, reason:find("notes.add takes a text.", 1, true) ~= nil }, { false, true }, reason)
+    test.misuses() -- takes the misuse that was made on purpose, as a test fails on one
 
     -- the C plugin's panel opened beside it
     test.match(test.panel(2), { type = "pulse_c.panel" })
