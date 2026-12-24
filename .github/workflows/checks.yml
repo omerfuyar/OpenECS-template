@@ -65,7 +65,7 @@ jobs:
               with:
                   submodules: true
 
-            # the template follows OpenECS's dev, or a pull request's branch of the same name: its Debug build runs tests, which releases do not
+            # the template follows OpenECS's dev, or a pull request's branch of the same name: its Debug build has the sanitizers, which releases do not
             - uses: actions/checkout@v4
               with:
                   repository: omerfuyar/OpenECS
@@ -79,7 +79,7 @@ jobs:
             - name: Name the dependencies' versions
               id: dependencies
               working-directory: OpenECS
-              run: echo "key=$( (git submodule status --recursive; sha256sum shuild.c dependencies/other/*/*) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+              run: echo "key=$( (git submodule status --recursive dependencies; sha256sum shuild.c dependencies/other/*/*) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
             - name: Restore the built dependencies
               uses: actions/cache@v4
@@ -151,7 +151,7 @@ jobs:
             - name: Name the dependencies' versions
               id: dependencies
               working-directory: OpenECS
-              run: echo "key=$( (git submodule status --recursive; sha256sum shuild.c dependencies/other/*/*) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+              run: echo "key=$( (git submodule status --recursive dependencies; sha256sum shuild.c dependencies/other/*/*) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
             - name: Restore the built dependencies
               uses: actions/cache@v4

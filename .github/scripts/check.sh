@@ -5,7 +5,7 @@
 # Of the files named, it takes only C files and Lua files, so a document named with them is left as it is.
 # CLANG_FORMAT names clang-format, as format.sh's does, clang-format if it is not set.
 # It prints only the problems, and fails when clang-tidy or the Lua language server finds one.
-# OPENECS names the folder of OpenECS's release, whose include/ holds the plugin interface, as shuild.c's -o does; OpenECS/ if it is not set.
+# OPENECS names the folder of OpenECS, whose include/ holds the plugin interface, as shuild.c's -o does; OpenECS/ if it is not set.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 
@@ -51,7 +51,7 @@ fi
 
 include="${OPENECS:-OpenECS}/include"
 if [ ! -f "$include/OpenECS.h" ]; then
-    echo "clang-tidy needs OpenECS's release: OPENECS names its folder, as shuild.c's -o does"
+    echo "clang-tidy needs OpenECS in OpenECS/ (AGENTS.md), or in the folder that OPENECS names, as shuild.c's -o does"
     exit 2
 fi
 
