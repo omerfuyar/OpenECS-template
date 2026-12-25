@@ -7,8 +7,8 @@ return {
   version = "0.1.0",
   -- the id names the tool's saved session and its desktop file, and the name is the window's title
   app = { id = "org.example.MyTool", name = "My tool" },
-  -- what to try first, which the title bar shows after the menus
-  hint = "Type a note and press Return. Delete removes the chosen note, and Alt+W, then N, writes another from anywhere",
+  -- what to try first, which the title bar shows after the menus; a function in braces shows as the key that runs it now, wherever it is moved
+  hint = "Type a note and press Return. {notes.remove} removes the chosen note, and {notes.write} writes another from anywhere",
   depends = { notes = "0.1", pulse_c = "0.1" }, -- the plugins to load, with the lowest version each accepts
   pluginsDir = "plugins",                       -- plugins are looked for in this folder first
 

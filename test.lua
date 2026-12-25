@@ -11,6 +11,9 @@ return {
   run = function(test)
     local panel = test.rect(1)
 
+    -- the title bar's hint names the functions by the keys that run them: the preset's Ctrl+D comes before the plugin's Delete
+    test.match(test.hint(), "Type a note and press Return. Ctrl+D removes the chosen note, and Alt+W, N writes another from anywhere", "the hint")
+
     -- a click in the field gives it the keys; typed text and Return add a note, and the field lets the keys go
     for _, note in ipairs({ "Buy milk", "Call home" }) do
       test.click(panel.x + 40, panel.y + 30)

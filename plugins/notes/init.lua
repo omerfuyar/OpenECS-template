@@ -100,9 +100,10 @@ function Board:view()
         onChange = function(text) self.draft = text end,
         onSubmit = function(text) self:add(text) end,
       }),
-      -- the pointer that rests on a button shows its tooltip, with the key that does the same
+      -- the pointer that rests on a button shows its tooltip, with the key that does the same: a key of ui's own, or, for a function in
+      -- braces, the one that runs it now, as presets and the user's settings can move it
       ui.button("Add", { tooltip = "Add the text as a note", keys = "Return", onClick = function() self:add(self.draft) end }),
-      ui.button("Remove", { tooltip = "Remove the chosen note", keys = "Delete", onClick = function() self:remove() end }),
+      ui.button("Remove", { tooltip = "Remove the chosen note", keys = "{notes.remove}", onClick = function() self:remove() end }),
     }),
     ui.list({
       id = "notes",
