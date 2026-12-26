@@ -58,8 +58,9 @@ static void BuildPlugin(const char *path, SHUFileType type, void *data)
         SHU_CompilerAddFlags(SHUM_FLAGS_STANDARD_C23, SHUM_FLAGS_WARNING_MID, SHUM_FLAGS_OPTIMIZATION_MID, "-fvisibility=hidden");
         SHU_ModuleAddSourceFiles(path);
 
-        // the plugin sees only OpenECS's plugin interface, and the headers of the standard plugins beside it, such as draw.h
-        SHU_ModuleAddIncludeDirectories(SHU_UtilFormat("%sinclude/", CONFIG.openecs));
+        // the plugin sees only OpenECS's plugin interface, and the headers of the standard plugins beside it, such as draw.h. They are for names in quotes
+        // alone, so <regex.h> is the system's header, and "regex.h" the regex plugin's
+        SHU_CompilerAddFlags(SHU_UtilFormat("-iquote \"%s\"", SHU_UtilGetPath(SHU_UtilFormat("%sinclude", CONFIG.openecs))));
 
         // a DLL cannot leave OpenECS's functions to be found when it is loaded, so it links OpenECS's import library, which the release has in lib/.
         // Elsewhere OpenECS's functions are found when the library is loaded, in the program that loads it
