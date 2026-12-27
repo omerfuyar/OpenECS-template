@@ -61,8 +61,8 @@ for file in $files; do
     *) continue ;;
     esac
 
-    # the flags of shuild.c: C23 and the plugin interface
-    if ! clang-tidy --quiet "$file" -- -std=c23 -isystem "$include" > tidy.ignore.log 2>&1; then
+    # the flags of shuild.c: C23 and the plugin interface (in quotes alone, so <regex.h> stays the system's)
+    if ! clang-tidy --quiet "$file" -- -std=c23 -iquote "$include" > tidy.ignore.log 2>&1; then
         grep -E "(warning|error):" -A3 tidy.ignore.log | grep -v -E "^[0-9]+ warnings? generated"
         failed=1
     fi

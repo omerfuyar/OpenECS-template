@@ -73,7 +73,7 @@ function Board:remove()
 
   if note then
     table.remove(self.notes, note.index)
-    self.selected = math.min(self.selected, #self.notes)
+    self.selected = math.max(1, math.min(self.selected, #self.notes))
     self.panel.title = ("Notes (%d)"):format(#self.notes)
     self.panel:redraw()
   end

@@ -27,6 +27,19 @@ return {
     test.key("Delete")
     test.match(board(test), { notes = { "Call home" } }, "after Delete")
 
+    -- emptying the board keeps selection at 1, so the next added note can be removed right away
+    test.key("Delete")
+    test.match(board(test), { notes = {} }, "after removing the last note")
+    test.click(panel.x + 40, panel.y + 30)
+    test.text("Call home")
+    test.key("Return")
+    test.match(board(test), { notes = { "Call home" } }, "added after empty")
+    test.key("Delete")
+    test.match(board(test), { notes = {} }, "removed again after empty")
+    test.click(panel.x + 40, panel.y + 30)
+    test.text("Call home")
+    test.key("Return")
+
     -- N after the prefix gives the board's field the keys, from any panel, and so does the menu Notes
     local pulse = test.rect(2)
     test.click(pulse.x + 20, pulse.y + 20)
