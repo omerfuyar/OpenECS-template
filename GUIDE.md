@@ -4,7 +4,7 @@ This guide goes through the template, one part at a time, and ends with what you
 
 ## 1. What you need
 
-- **OpenECS.** Download the archive from [OpenECS's releases](https://github.com/omerfuyar/OpenECS/releases) or build it from source.
+- **OpenECS.** Build [OpenECS's `dev` branch](https://github.com/omerfuyar/OpenECS#building) and copy its build output into `OpenECS/` (or unpack a matching [OpenECS release](https://github.com/omerfuyar/OpenECS/releases) once one ships the same plugin API).
 - **A C compiler**, for plugins in C: any C23 compatible one. See `Development Dependencies` of [OpenECS readme](https://github.com/omerfuyar/OpenECS/blob/dev/README.md).
 - **An editor with the Lua language server** 3.19.2 or newer, which reads LuaJIT's syntax, such as VS Code with the Lua extension, for completion and checks. Not mandatory of course, for convenience.
 
@@ -18,7 +18,7 @@ OpenECS/OpenECS --fresh --preset preset.lua
 
 On Windows, with LLVM-MinGW's clang: `clang shuild.c -o shuild.exe` and `.\shuild.exe`, then `OpenECS\OpenECS.exe --fresh --preset preset.lua`.
 
-`--fresh` starts from the preset each time. Without it, a tool starts from its last saved session. It can be saved manually by the user or automatically if the setting `ecs.keepSession` is on.
+`--fresh` starts from the preset each time. Without it, a tool starts from its last saved session (`tools/<app id>/session.lua`) when `ecs.keepSession` is on.
 
 Type a note and press Return, or Add. Click a note to choose it; Delete or Remove takes it away. Drag a tab to move a panel: beside another, into its tab row, or out of the window.
 
@@ -42,10 +42,12 @@ Every key of OpenECS starts with Alt+W by default. Press it to see the list.
 A preset is a Lua file that returns a table. OpenECS reads it as data: it can use Lua's loops and conditions, but can't call plugins.
 
 - There are required and optional fields. OpenECS checks every field when it reads the file; a missing, unknown or wrong field stops the start, and the message names the field, such as `workspaces[1].windows[1][2].size`.
-- `app.id` names the tool everywhere: its saved session, its part of the user's settings file, and its desktop file. Use a reversed domain, such as `org.example.MyTool`. `app.name` is the window's title.
+- `app.id` names the tool everywhere: its per-tool folder (`~/.local/share/OpenECS/tools/<app id>/`, holding its `settings.lua`, `session.lua`, and `data/`), and its desktop file. Use a reversed domain, such as `org.example.MyTool`. `app.name` is the window's title.
 - `depends` names each plugin and the lowest version it accepts: `"0.1"` accepts 0.1.0 and later, below 1.0.0.
 - `pluginsDir` is a folder, relative to the preset, where plugins are looked for first. Then OpenECS looks in the user's plugins and its own.
-- `settings` sets settings for this tool, and `keys` adds keys (9).
+- `menus` lists extra title bar menus for the tool (such as `"Notes"`), which plugins populate with `ecs.menu.add`.
+- `hint` is a short line shown in the title bar. Wrap a function name in braces (such as `{notes.remove}`) to display whichever key currently runs it.
+- `settings` sets defaults for this tool, and `keys` adds or overrides keybindings (9).
 - `workspaces` is a list of named arrangements of panels. Each holds `windows`, one layout tree for each OS window: the main window first, then any pop-out windows. A tree's node is either a group, `{ panels = { ... } }`, whose panels are tabs, or a split, `{ split = "horizontal", child, child }`. A split's child has a `share` of the room, or a fixed `size` in layout units.
 - `format` is the version of the file's format, which OpenECS checks.
 - `open` names a function that gets each file of the command line, such as `OpenECS/OpenECS --preset preset.lua notes.txt`.
@@ -60,48 +62,67 @@ A plugin is a folder with a manifest and its code. `plugins/notes/manifest.lua`:
 
 When OpenECS loads the plugin, `init.lua` or `ECSPlugin_Init` runs once. They register everything the plugin offers like panel types, settings, functions and events.
 
-Everything declared by plugins is named. OpenECS adds the plugin's name: the panel type `"board"` of the plugin `notes` is `notes.board`. Everything that names something, takes the full name: presets, key bindings, lookups and events.
+Everything declared by plugins is named. OpenECS adds the plugin's name: the panel type `"board"` of the plugin `notes` is `notes.board`. Everything that names something takes the full name: presets, key bindings, lookups and events.
+
+### Reloading plugins while developing
+
+Enable the setting `ecs.reloadPlugins` (in Settings or your preset) to reload plugins without restarting OpenECS: press **Alt+W, then Ctrl+R** to reload the focused panel's plugin (or save a Lua plugin file to reload it automatically). Panel state is preserved across reloads through `saveState` and `create`.
 
 ## 6. Panels
 
 A panel type is a table of functions that OpenECS calls; each panel of the type has its own state, the value `create` gives:
 
-| Function                        | OpenECS calls it                                                                   |
-| ------------------------------- | ---------------------------------------------------------------------------------- |
-| `create(panel, saved, version)` | When a panel opens. `saved` is what `saveState` gave in the saved session, or nil. |
-| `draw(state, surface, seconds)` | When the panel is shown, resized, or asked with `panel:redraw()`.                  |
-| `event(state, event)`           | For each pointer, key, text, focus or drop event of the panel.                     |
-| `saveState(state)`              | When the session is saved.                                                         |
-| `testState(state)`              | When a test reads the panel with `test.panel(id).test`. Optional.                  |
-| `destroy(state)`                | When the panel closes.                                                             |
+| Function                        | OpenECS calls it                                                                                                                  |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `create(panel, saved, version)` | When a panel opens. `saved` is what `saveState` gave in the saved session, or nil.                                                |
+| `draw(state, surface, seconds)` | When the panel is shown, resized, or asked with `panel:redraw()`.                                                                 |
+| `event(state, event)`           | For pointer, wheel, key, text, focus, drag/drop, `shown`, `hidden`, `resized`, `pointerLeave`, and `pointerUnlocked` events.     |
+| `save(state)`                   | When the user clicks Save on the unsaved-changes prompt before closing a panel with `panel.unsaved = true`. Optional.             |
+| `saveState(state)`              | When the session is saved.                                                                                                        |
+| `testState(state)`              | When a test reads the panel with `test.panel(id).test`. Optional.                                                                 |
+| `destroy(state)`                | When the panel closes.                                                                                                            |
+
+Set `category` on a panel type (such as `category = "Writing"`) to group it in a submenu under the title bar's **Panel** menu.
 
 The board is an object of a class, `Board`: a table whose functions are methods, with `Board.__index = Board`. `create` gives `setmetatable({ panel = panel, ... }, Board)`, the type names the methods, `saveState = Board.saveState`, and OpenECS's call `saveState(board)` is `board:saveState()`. The board's own functions are methods too: `self:add(text)`.
 
-- A panel handle has fields: `panel.title`, which sets its tab's title, `panel.unsaved`, which marks unsaved work and asks before closing, `panel.id` and `panel.type`. Its methods do things: `panel:redraw()`, etc.
+- A panel handle has fields: `panel.title`, which sets its tab's title, `panel.unsaved`, which marks unsaved work and asks to save before closing (calling the type's `save` callback if the user chooses Save), `panel.id` and `panel.type`.
+- Methods include `panel:redraw()`, `panel:openMenu(...)`, `panel:openPopup(...)`, and `panel:lockPointer()` / `panel:unlockPointer()` (hides and locks the pointer to the focused panel for infinite mouse movement such as 3D view orbiting; pressing the prefix key ends the lock and sends `pointerUnlocked`).
 
 ## 7. Drawing
 
 A panel draws into its surface: pixels that OpenECS shows. Sizes in plugins are in layout units, which follow the screen's scale; `surface.width / surface.scale` is the panel's width in layout units.
 
 - A panel type with `continuous = true` draws every frame while it shows. Draws on demand if not.
-- `surface:fill(x, y, width, height, color)` fills pixels. Colours are texts: `"#RRGGBB"`, `"#RRGGBBAA"`, or a colour of the theme, such as `"background"`, `"text"` or `"accent"`, which follow the current theme; dark, light or custom.
+- `surface:fill(x, y, width, height, color)` fills pixels. Colours are texts: `"#RRGGBB"`, `"#RRGGBBAA"`, or a colour of the theme, such as `"panel"` (what a panel's view is drawn on), `"card"`, `"text"` or `"accent"`, which follow the current theme; dark, light or custom.
 - The **draw** plugin draws shapes, images and text: `draw.fill`, `draw.line`, `draw.circle`, `draw.text` and more.
 - The **ui** plugin builds interfaces on draw. The board's type is `ui.panelType({ ..., view = Board.view })`: ui fills in `draw`, which lays out and draws the elements that `view(board, surface)` gives each time, and `event`, which gives the board's events to them; an `event` of the type's own gets the events that no element took. Its elements: columns, rows, lists, separators, text, buttons, sliders, toggles etc.
 - Plugins that read files give draw what to draw: **image** reads images, and **gltf** 3D models.
 
-[OpenECS-std's design](https://github.com/omerfuyar/OpenECS-std/blob/dev/DESIGN.md) describes every standard plugin.
+[OpenECS-std's design](https://github.com/omerfuyar/OpenECS-std/blob/dev/docs/DESIGN.md) describes every standard plugin.
 
 ## 8. Settings
 
-- `ecs.setting.declare({ name = "newestFirst", type = "bool", default = true, description = "...", changed = fn })` declares `notes.newestFirst`. Types: `bool`, `integer`, `number`, `string`, `choice`, `key`, `color`, `list` and `table`.
-- `ecs.setting.get("notes.newestFirst")` gives the value in effect: from the user's settings file, its part for this tool first; else from the preset's `settings`; else the default. Colours have one more layer before the default: the theme, dark or light.
-- The settings window lists every setting with its description, and writes the user's file. `changed` runs when the value in effect changes, wherever the change comes from.
+- `ecs.setting.declare({ name = "newestFirst", type = "bool", default = true, description = "...", check = fn, changed = fn })` declares `notes.newestFirst`. Types: `bool`, `integer`, `number`, `string`, `path`, `folder`, `choice`, `key`, `color`, `list` and `table`. An `integer` or a `number` takes `min`, `max` and `step`: the setting takes no value outside the limits, and the settings window stops at them.
+- Optional `check(value)` validates candidate values beyond type and limits, returning `true`, or `false` / an error string explaining why the value was rejected.
+- `ecs.setting.get("notes.newestFirst")` returns the value in effect from the highest layer that sets it:
+  1. **Run layer** (`ecs.setting.setForRun`, for this run only, never written to disk)
+  2. **Per-tool user settings** (`tools/<app id>/settings.lua`, via `ecs.setting.setForTool`)
+  3. **Global user settings** (`settings.lua`, via `ecs.setting.set`)
+  4. **Preset `settings`**
+  5. **Theme** (for colours)
+  6. **Default**
+- The settings window lists every setting with its description, and lets the user edit either **Every tool** or **This tool** alone. `changed` runs when the effective value changes, wherever the change comes from.
 
 ## 9. Functions and keys
 
 - `ecs.service.register({ remove = { sig = "void(handle<ecs.panel> panel)", doc = "...", fn = fn } })` registers `notes.remove` in this template. The signature tells how values pass between Lua and C, so plugins in either language call it.
-- `ecs.key.bind("notes.board", "Delete", "notes.remove")` binds a key while a board has the focus. A function that takes a panel gets the focused one.
-- `ecs.menu.add("notes.board", { "notes.remove" })` adds it to the board's right-click menu; `group` and `order` place it among other entries, and the same call with a menu's name, such as `"Edit"`, adds an entry to the title bar. A menu entry's function takes the panel, `void(handle<ecs.panel> panel)`, or nothing, `void()`. The entry shows the function's description, and the key the plugin bound to it for the board, such as Delete.
+- **Misuses vs failures:** OpenECS separates programmer bugs from runtime failures, as `notes.add` shows:
+  - Use `ecs.check(condition, message)` for a **misuse** (invalid argument or broken precondition by the caller). It stops the caller and logs the bug against the calling plugin.
+  - Use `return nil, ecs.fail(message)` for a **failure** (something outside the caller went wrong, like a missing file or no open board).
+- Set `outside = true` on a service to expose it to external callers: scripts running `OpenECS --preset PRESET --call plugin.fn ...`, `--services`, `--headless` mode, and AI agents using the `mcp` plugin (`OpenECS --preset PRESET --call mcp.serve`).
+- `ecs.key.bind("notes.board", "Delete", "notes.remove")` binds a key while a board has the focus. A function that takes a panel gets the focused one. Keys follow the user's keyboard layout, and menus, hints, tooltips, and UI `keys` strings substitute `{service.name}` with whichever key currently runs that function.
+- `ecs.menu.add("notes.board", { "notes.remove" })` adds it to the board's right-click menu; `group` and `order` place it among other entries, and the same call with a menu's name, such as `"Notes"`, adds an entry to the title bar. A menu entry's function takes the panel, `void(handle<ecs.panel> panel)`, or nothing, `void()`. The entry shows the function's description, and the key currently bound to it.
 - The preset's `keys` and the user's settings file add keys and change them: `keys = { ["notes.board"] = { ["Ctrl+D"] = "notes.remove" } }`. A key under `prefix` runs after Alt+W.
 - Another Lua plugin calls it with `require("notes").remove(panel)`, once its manifest depends on `notes`. A C plugin calls it through `notes.h`, the header `--definitions` writes for notes: `NotesFunctions_Get(plugin, &notes)` looks up every function of notes, then `notes.remove(panel)` calls one.
 
@@ -111,16 +132,16 @@ A panel draws into its surface: pixels that OpenECS shows. Sizes in plugins are 
 - Save only what `create` reads back. What only a test reads, such as a button's position, goes in `testState`, which the session never keeps.
 - A plugin's own state, apart from its panels, is `ecs.plugin.register({ stateVersion = 1, saveState = fn, restoreState = fn, destroy = fn })`. `destroy` runs before the program exits.
 - The user can disable and enable plugins while the tool runs, in the plugin list (Alt+W, then ;). A disabled plugin's `destroy` runs, its panels wait as placeholders, and when it is enabled again it runs from the start and gets back its state.
-- Alt+W, then S saves the session to a file you choose. The dialog starts in the user's folder of saved sessions, `~/.local/share/OpenECS/sessions/` (`%APPDATA%\OpenECS\sessions\` on Windows), which the launcher lists, for every tool.
+- When `ecs.keepSession` is on, OpenECS automatically saves the tool's layout and panel states on quit to `~/.local/share/OpenECS/tools/<app id>/session.lua` (`%APPDATA%\OpenECS\tools\<app id>\session.lua` on Windows) and restores it on the next launch.
 
 ## 11. Events and timers
 
 - `ecs.timer.start(seconds, repeat, fn)` runs a function later, or again and again, and gives a timer whose `stop()` ends it. A panel stops its timers in its type's `destroy`.
-- `ecs.event.declare("added", description)` declares `notes.added`; `ecs.event.emit("notes.added", value)` sends it, and any plugin can `ecs.event.subscribe("notes.added", fn)`, which calls `fn(name, value)`. OpenECS sends its own, such as `ecs.panelOpened` with `{ panel = id, type = name }`; [DESIGN.md 8.4](https://github.com/omerfuyar/OpenECS/blob/dev/DESIGN.md) lists them.
+- `ecs.event.declare("added", description)` declares `notes.added`; `ecs.event.emit("notes.added", value)` sends it, and any plugin can `ecs.event.subscribe("notes.added", fn)`, which calls `fn(name, value)`. OpenECS sends its own, such as `ecs.panelOpened` with `{ panel = id, type = name }`; [DESIGN.md 8.4](https://github.com/omerfuyar/OpenECS/blob/dev/docs/DESIGN.md) lists them.
 
 ## 12. A plugin in C
 
-`plugins/pulse_c/Pulse.c` is a panel type in C. `shuild.c` builds each plugin folder with C files into `lib<name>.so`, or `<name>.dll` on Windows, and builds again only what changed. On Windows a DLL links OpenECS's import library in the release's `lib/`, through which it calls OpenECS.
+`plugins/pulse_c/Pulse.c` is a panel type in C. `shuild.c` builds each plugin folder with C files into `lib<name>.so`, or `<name>.dll` on Windows, and builds again only what changed. On Windows a DLL links OpenECS's import library in `OpenECS/lib/`, through which it calls OpenECS.
 
 - A native plugin defines `ECSPlugin_Init(plugin)`, which registers everything, as `init.lua` does. `OpenECS.h` documents every function, and names each one's Lua counterpart.
 - `draw.h`, in OpenECS's `include/`, has the functions of draw: `DrawFunctions_Get(plugin, &draw)` looks them all up, with their signatures. OpenECS writes such a header for any plugin: `OpenECS/OpenECS --definitions OpenECS/include/` writes the plugin interface and them for every plugin it finds.
@@ -136,18 +157,19 @@ A panel draws into its surface: pixels that OpenECS shows. Sizes in plugins are 
 
 ## 14. Tests
 
-- `test.lua` runs the tool, sends input as a user would, and checks the session: `OpenECS --test test.lua`. Release builds of OpenECS do not run tests; a Debug build does, which you build from [OpenECS's source](https://github.com/omerfuyar/OpenECS#building).
-- A test returns `preset` and `run(test)`. `test.click`, `test.key` and `test.text` send input; `test.session()` gives the session as a table, `test.panel(id).test` what the panel's `testState` gives, and `test.match(actual, expected)` compares the fields it names. [OpenECS's design, section 17.5](https://github.com/omerfuyar/OpenECS/blob/dev/DESIGN.md), lists every function.
+- `test.lua` runs the tool, sends input as a user would, and checks the session: `OpenECS --test test.lua`. Every build of OpenECS runs tests; a Debug build adds sanitizers that catch memory errors in C plugins.
+- A test returns `preset` and `run(test)`. `test.click`, `test.key` and `test.text` send input; `test.session()` gives the session as a table, `test.panel(id).test` what the panel's `testState` gives, and `test.match(actual, expected)` compares the fields it names. [OpenECS's design, section 17.5](https://github.com/omerfuyar/OpenECS/blob/dev/docs/DESIGN.md), lists every function.
 - This repository's checks build OpenECS's Debug build and run the test on each pull request.
 
 ## 15. Shipping your tool
 
 - **Name it.** Change `name`, `app.id` and `app.name` in `preset.lua`, rename the plugins and their folders, and change the names they declare.
-- **Install it.** Copy the plugins' folders, with the built libraries, into `~/.local/share/OpenECS/plugins/`, and the preset into `~/.config/OpenECS/presets/`. On Windows, both go into `%APPDATA%\OpenECS\`: `plugins\` and `presets\`. Then `OpenECS --preset mytool` starts it by name, and the launcher lists it.
+- **Install it.** Copy the plugins' folders, with the built libraries, into `~/.local/share/OpenECS/plugins/`, and the preset into `~/.local/share/OpenECS/presets/`. On Windows, both go into `%APPDATA%\OpenECS\`: `plugins\` and `presets\`. Then `OpenECS --preset mytool` starts it by name, and the launcher lists it.
 - **Add it to the system's launcher.** `OpenECS/OpenECS --preset mytool --install` adds the tool with its name and icon: a desktop file on Linux, a Start menu shortcut on Windows. The preset's `app.categories` and `app.mimeTypes` say where it goes and which files it opens. `--uninstall` removes it.
+- **Scripting & headless use.** Run `OpenECS --preset mytool --services` to list callable functions, `--call plugin.fn ...` to invoke one, or `--headless` to run plugins without a window.
 
 ## 16. Where to go next
 
 - [OpenECS-examples](https://github.com/omerfuyar/OpenECS-examples): one example for each part of OpenECS and each standard plugin, in the order to read them.
-- [OpenECS's design](https://github.com/omerfuyar/OpenECS/blob/dev/DESIGN.md): how everything works, in detail.
+- [OpenECS's design](https://github.com/omerfuyar/OpenECS/blob/dev/docs/DESIGN.md): how everything works, in detail.
 - [OpenECS's Discussions](https://github.com/omerfuyar/OpenECS/discussions): questions, and the tools you build.
